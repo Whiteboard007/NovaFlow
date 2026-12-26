@@ -13,3 +13,9 @@
 在 frontend 运行 `npm run build` 和 `npm run lint`。在已配置环境的 backend 运行 `python -m unittest discover -s tests`。
 
 [产品理念](frontend/docs/PHILOSOPHY.md) · [后端接口与配置](backend/README.md)
+
+## 开源许可
+
+星流的原创代码采用 [零条款 BSD 许可证（0BSD）](LICENSE)。你可以自由使用、复制、修改和分发这些代码，包括用于商业产品或闭源项目，无需署名。软件按原样提供，不提供任何担保。
+
+第三方依赖、图标和其他第三方素材仍适用各自的许可。使用外部模型服务时，请遵守相应服务商的条款。
