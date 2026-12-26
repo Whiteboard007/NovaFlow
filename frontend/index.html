@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/novaflow.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>星流 NovaFlow · 创作空间</title>
+    <script>
+      // 在首屏绘制前应用本机偏好，避免夜间打开时闪白。
+      const systemDark = matchMedia('(prefers-color-scheme: dark)').matches
+      let theme = systemDark ? 'dark' : 'light'
+      try {
+        const saved = localStorage.getItem('novaflow-theme')
+        if (saved === 'dark' || saved === 'light') theme = saved
+      } catch {}
+      document.documentElement.dataset.theme = theme
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

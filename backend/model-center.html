@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>星流 · 模型中心</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6fa;color:#19233a;font:15px/1.6 system-ui,"Microsoft Yahei",sans-serif}
+main{width:min(1160px,94%);margin:24px auto}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding:8px 0 24px}header strong{font-size:21px;letter-spacing:1px}header em{display:grid;place-items:center;background:#5146d6;color:white;border-radius:12px;width:41px;height:41px;font:28px Georgia}
+a{color:#5146d6;text-decoration:none}.push{margin-left:auto}h1,h2,p{margin:0}h1{font-size:26px}h2{font-size:18px}small,.muted{color:#66708a;font-size:13px}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;align-items:start}
+section,dialog{border:1px solid #e1e5ee;border-radius:18px;background:white;padding:22px;box-shadow:0 4px 20px #17255404;min-width:0}
+button,select,input,textarea{font:inherit;border-radius:9px;padding:9px 12px;border:1px solid #dbe0eb;background:white;color:inherit;max-width:100%;min-width:0}
+button{cursor:pointer;font-size:14px;white-space:nowrap}button:hover{border-color:#6257db;color:#5146d6}button:disabled{opacity:.5;cursor:wait}
+.primary,.primary:hover{color:white;background:#5146d6;border-color:#5146d6}
+label{display:grid;gap:5px;margin:12px 0;font-size:14px;font-weight:500}.row label{flex:1}label input,label select,textarea{width:100%}
+#login{max-width:425px;margin:10vh auto}#login button{width:100%;margin:10px 0}#login p{margin:10px 0 20px}
+.item{padding:16px 0;border-bottom:1px solid #edf0f6;overflow-wrap:anywhere}.item:last-child{border:none}
+.item small{display:block;margin:4px 0 10px}.item button{padding:4px 9px;font-size:13px}
+.tag{border-radius:6px;padding:2px 8px;font-size:12px;background:#edecff;color:#5445c9}.off{color:#836a33;background:#fff6dc}
+dialog{width:min(490px,95%);max-height:92vh}dialog::backdrop{background:#17203960}#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#19233a;color:white;padding:12px 20px;border-radius:12px;z-index:5;max-width:95%}
+#log{height:360px;overflow:auto;padding:12px;border-radius:12px;background:#f7f8fc;margin:12px 0;display:flex;flex-direction:column;gap:10px}
+.bubble{padding:10px 14px;border-radius:12px;max-width:95%;white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start;background:white}
+.mine{background:#e9e7ff;align-self:flex-end}
+img,video{max-width:100%;border-radius:8px}textarea{resize:vertical;display:block;margin:10px 0}#file{width:100%;font-size:13px}#models{margin-top:10px}
+[hidden]{display:none!important}@media(max-width:800px){.grid{grid-template-columns:1fr}section{padding:16px}#log{height:290px}}
+</style>
+<main>
+<header><em>✦</em><strong>星流</strong><span class="muted">模型中心</span><a class="push" href="/docs" target="_blank" rel="noopener">接口文档 ↗</a><button id="logout" hidden>退出登录</button></header>
+<section id="login"><h1>登录星流</h1><p class="muted">使用已有账号管理模型，或创建一个新账号。</p>
+<form id="auth"><label>用户名<input id="user" autocomplete="username" required></label><label>密码<input id="pwd" type="password" required autocomplete="current-password"></label>
+<button type="submit" class="primary">登录</button><button type="submit" value="register">注册并登录</button></form>
+<small>登录令牌只保存在当前页面，刷新后需要重新登录。</small></section>
+<div class="grid" id="workspace" hidden>
+<section><div class="row"><h2>模型目录</h2><button id="add" class="primary push">＋ 添加模型</button></div>
+<div id="models"></div><label>长期记忆总结模型<select id="memory"></select></label>
+<small>总结时会把已有画像及符合条件的发言发送给所选模型。</small></section>
+<section><div class="row"><h2>对话与生成</h2><button class="push" id="fresh">新建会话</button></div>
+<label>历史会话<select id="sessions"></select></label>
+<form id="send"><div class="row"><label style="flex:0 0 105px">类型<select id="kind"><option value="text">文本</option><option value="image">图片</option><option value="video">视频</option></select></label>
+<label>当前模型<select id="selected"></select></label></div>
+<div id="log" aria-live="polite"></div>
+<input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+<textarea id="prompt" rows="3" placeholder="输入问题或生成描述…" required></textarea>
+<div class="row"><small>发送时保存当前会话的模型选择</small><button class="push primary" id="submit">发送</button></div></form>
+<p class="muted" style="margin-top:10px">切换文本模型后，历史问答和已开启的画像也会发送到该服务商。生成可能产生费用。</p>
+<div id="jobs"></div></section>
+</div>
+<dialog id="editor"><form id="config"><h2 id="heading">添加模型</h2>
+<div class="row"><label>显示名称<input required name="name" maxlength="80"></label><label>服务商<input required name="provider" placeholder="例如火山方舟"></label></div>
+<div class="row"><label>类型<select name="kind"><option value="text">文本</option><option value="image">图片</option><option value="video">视频</option></select></label>
+<label>协议<select name="protocol"><option value="openai">OpenAI 兼容</option><option value="ark">火山方舟</option><option value="ollama">Ollama</option></select></label></div>
+<label>服务根地址<input name="base_url" required type="url" placeholder="https://服务商域名/v1"></label>
+<label>API Key<input type="password" name="api_key" autocomplete="new-password" placeholder="编辑时留空保留原密钥"></label>
+<div class="row"><label>模型 ID / 接入点 ID<input name="model" required list="ids"></label><button type="button" id="discover">获取列表</button></div>
+<datalist id="ids"></datalist><select id="remote" hidden style="width:100%"></select>
+<div class="row" id="params"><label>温度<input name="temperature" type="number" step=".01" min="0" max="2" value=".7" required></label><label>最大输出 Token<input name="max_tokens" type="number" min="1" max="131072" value="4096" required></label></div>
+<label style="display:block"><input style="width:auto" type="checkbox" name="enabled" checked> 启用此模型</label><p id="formError" role="alert" style="color:#ae2929"></p>
+<div class="row"><button type="button" id="cancel" class="push">取消</button><button class="primary">保存</button></div></form></dialog>
+<div id="toast" hidden role="status"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), cfg=$('config').elements
+const kinds={text:'文本',image:'图片',video:'视频'}
+let token='', cid=null, editing=null, catalog, timer, busy=false
+function notice(message){
+  $('toast').textContent=message; $('toast').hidden=false
+  clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,4800)
+}
+function node(tag,text,cls){const el=document.createElement(tag);el.textContent=text;el.className=cls||'';return el}
+function action(title,fn){
+  const btn=node('button',title)
+  btn.onclick=async()=>{btn.disabled=true;try{await fn()}catch(e){notice(e.message)}finally{btn.disabled=false}}
+  return btn
+}
+async function api(path,method='GET',body,stream=false){
+  const headers={}
+  if(token)headers.Authorization='Bearer '+token
+  if(body && !(body instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(body)}
+  const res=await fetch('/api/'+path,{method,headers,body})
+  if(!res.ok){
+    const detail=(await res.json().catch(()=>({}))).detail
+    throw Error(Array.isArray(detail)?detail.map(e=>e.msg).join('，'):detail||'请求失败 '+res.status)
+  }
+  return stream?res:res.json()
+}
+$('auth').onsubmit=async e=>{
+  e.preventDefault()
+  try{
+    const body={username:$('user').value,password:$('pwd').value}
+    if(e.submitter.value==='register')await api('user/register','POST',body)
+    token=(await api('user/login','POST',body)).access_token
+    $('pwd').value=''
+    await refresh()
+    $('login').hidden=true;$('workspace').hidden=$('logout').hidden=false
+  }catch(err){notice(err.message)}
+}
+$('logout').onclick=()=>location.reload()
+function options(el,kind,value){
+  el.replaceChildren()
+  for(const m of catalog.models.filter(m=>m.kind===kind && m.enabled))el.add(new Option(m.name,m.id))
+  if(!el.options.length)el.add(new Option('请先配置模型',''))
+  if([...el.options].some(o=>o.value===value))el.value=value
+  else if(el.options.length)el.add(new Option('请选择可用模型','',true,true))
+}
+function selectKind(){
+  const kind=$('kind').value
+  options($('selected'),kind,catalog.selected[kind])
+  $('file').hidden=kind==='text';$('file').value=''
+  $('submit').textContent=kind==='text'?'发送':'生成'+kinds[kind]
+}
+$('kind').onchange=selectKind
+async function setDefault(kind,id){
+  await api('models/default','PUT',{kind,model_id:id})
+  await refresh();notice('已更新默认模型')
+}
+$('memory').onchange=async e=>{
+  try{if(e.target.value)await setDefault('memory',e.target.value)}
+  catch(err){notice(err.message);e.target.value=catalog.defaults.memory}
+}
+function renderModels(){
+  const list=$('models');list.replaceChildren()
+  for(const m of catalog.models){
+    const item=node('div','','item'),head=node('div','','row'),buttons=node('div','','row')
+    head.append(node('b',m.name),node('span',kinds[m.kind],'tag'))
+    if(!m.enabled)head.append(node('span',m.builtin?'未配置':'已停用','tag off'))
+    else if(catalog.defaults[m.kind]===m.id)head.append(node('span','默认','tag'))
+    item.append(head,node('small',(m.builtin?'内置':'自定义')+' · '+m.provider+' · '+m.model),buttons)
+    if(m.enabled){
+      if(catalog.defaults[m.kind]!==m.id)buttons.append(action('设为默认',()=>setDefault(m.kind,m.id)))
+      buttons.append(action('测试连接',async()=>{
+        const r=await api('models/'+m.id+'/test','POST')
+        $('ids').replaceChildren(...r.models.slice(0,1000).map(id=>new Option(id,id)))
+        notice(r.message||(r.available?'目录中已找到此模型':'目录可达，未匹配到模型 ID')+' · 返回 '+r.models.length+' 个模型')
+      }))
+      buttons.append(action('选用',async()=>{
+        if(busy)return
+        if(cid)catalog.selected=await api('models/session/'+cid,'PUT',{kind:m.kind,model_id:m.id})
+        $('kind').value=m.kind;selectKind();$('selected').value=m.id;$('prompt').focus()
+      }))
+    }
+    if(!m.builtin)buttons.append(action('编辑',()=>edit(m)),action('删除',async()=>{
+      if(confirm('删除 '+m.name+'？使用该模型的会话将恢复默认选择。')){
+        await api('models/'+m.id,'DELETE');await refresh()
+      }
+    }))
+    list.append(item)
+  }
+  options($('memory'),'text',catalog.defaults.memory);selectKind()
+}
+async function refresh(){
+  const [data,sessions,jobs]=await Promise.all([api('models'+(cid?'?conversation_id='+cid:'')),api('history/sessions'),api('ai/video')])
+  catalog=data;renderModels()
+  $('sessions').replaceChildren(new Option('新会话',''))
+  sessions.forEach(s=>$('sessions').add(new Option(s.title||'会话 #'+s.id,String(s.id))))
+  $('sessions').value=cid||''
+  $('jobs').replaceChildren()
+  for(const j of jobs.filter(j=>['queued','running'].includes(j.status))){
+    $('jobs').append(action('查询视频任务 · '+j.task_id.slice(0,8),async()=>{
+      const r=await api('ai/video/'+j.task_id)
+      notice('任务状态 '+r.status)
+      if(r.video_url)await openSession(r.conversation_id)
+      else await refresh()
+    }))
+  }
+}
+function edit(m){
+  $('remote').hidden=true;editing=m?.id||null;$('config').reset();$('formError').textContent=''
+  $('heading').textContent=m?'编辑模型':'添加模型'
+  for(const key of ['name','provider','kind','protocol','base_url','model','temperature','max_tokens'])
+    if(m)cfg[key].value=m[key]
+  cfg.enabled.checked=m?m.enabled:true;cfg.kind.disabled=!!m
+  syncFields();$('editor').showModal()
+}
+function syncFields(){
+  const kind=cfg.kind.value
+  if(kind==='video')cfg.protocol.value='ark'
+  if(kind!=='text'&&cfg.protocol.value==='ollama')cfg.protocol.value='openai'
+  cfg.protocol.disabled=kind==='video'
+  cfg.api_key.disabled=cfg.protocol.value==='ollama'
+  $('params').hidden=kind!=='text'
+  if(!editing && (!cfg.base_url.value||cfg.base_url.dataset.suggested===cfg.base_url.value)){
+    cfg.base_url.value=({ark:'https://ark.cn-beijing.volces.com/api/v3',ollama:'http://127.0.0.1:11434/v1'})[cfg.protocol.value]||''
+    cfg.base_url.dataset.suggested=cfg.base_url.value
+  }
+}
+cfg.kind.onchange=cfg.protocol.onchange=syncFields
+$('add').onclick=()=>edit();$('cancel').onclick=()=>$('editor').close()
+$('editor').onclose=()=>cfg.api_key.value=''
+$('discover').onclick=async()=>{
+  $('formError').textContent='';$('discover').disabled=true
+  try{
+    const payload={base_url:cfg.base_url.value,protocol:cfg.protocol.value,kind:cfg.kind.value}
+    if(cfg.api_key.value&&!cfg.api_key.disabled)payload.api_key=cfg.api_key.value
+    const existing=catalog.models.find(m=>m.id===editing)
+    const result=existing&&!payload.api_key&&existing.base_url===payload.base_url
+      ?await api('models/'+editing+'/test','POST'):await api('models/discover','POST',payload)
+    if(!result.models.length)throw Error(result.message||'未返回可用模型，请手动输入 ID')
+    $('remote').replaceChildren(new Option('选择服务商返回的模型 ID',''),...result.models.map(id=>new Option(id,id)))
+    $('remote').hidden=false
+  }catch(err){$('formError').textContent=err.message}finally{$('discover').disabled=false}
+}
+$('remote').onchange=()=>{if($('remote').value)cfg.model.value=$('remote').value}
+$('config').onsubmit=async e=>{
+  e.preventDefault()
+  const data={kind:cfg.kind.value,protocol:cfg.protocol.value,enabled:cfg.enabled.checked,
+    name:cfg.name.value,provider:cfg.provider.value,model:cfg.model.value,base_url:cfg.base_url.value,
+    max_tokens:+cfg.max_tokens.value,temperature:+cfg.temperature.value}
+  if(cfg.api_key.value&&!cfg.api_key.disabled)data.api_key=cfg.api_key.value
+  try{
+    await api('models'+(editing?'/'+editing:''),editing?'PUT':'POST',data)
+    $('editor').close();await refresh();notice('已保存')
+  }catch(err){$('formError').textContent=err.message}
+}
+function bubble(content='',mine=false){
+  const b=node('div',content,mine?'bubble mine':'bubble')
+  $('log').append(b);$('log').scrollTop=$('log').scrollHeight;return b
+}
+function media(el,src,video){
+  if(!src.startsWith('https://')&&!src.startsWith('data:image/'))return
+  const viewer=node(video?'video':'img','');viewer.src=src;viewer.controls=true;viewer.alt='生成图片'
+  el.replaceChildren(viewer)
+}
+function showImage(el,text){
+  if(text.startsWith('![生成图片](')&&text.endsWith(')'))media(el,text.slice(text.indexOf('(')+1,-1),false)
+}
+async function openSession(id){
+  if(busy)return
+  cid=id||null;$('log').replaceChildren()
+  await refresh()
+  if(!cid)return
+  for(const m of (await api('history/session/'+cid)).reverse()){
+    const b=bubble(m.content||'',m.role==='user')
+    if(m.message_type==='image_result')showImage(b,m.content)
+    if(m.message_type==='video_result')media(b,m.content,true)
+  }
+}
+$('sessions').onchange=e=>openSession(+e.target.value).catch(e=>notice(e.message))
+$('fresh').onclick=()=>openSession(null).catch(e=>notice(e.message))
+async function readStream(res,b,kind){
+  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer='',complete=false
+  while(true){
+    const {value,done}=await reader.read()
+    if(done)break
+    buffer+=value
+    const frames=buffer.split('\n\n');buffer=frames.pop()
+    for(const frame of frames){
+      if(!frame.startsWith('data: '))continue
+      const line=frame.slice(6)
+      if(line.startsWith('[DONE]conversation_id=')){cid=Number(line.split('=')[1]);complete=true;continue}
+      const ev=JSON.parse(line)
+      if(ev.conversation_id)cid=ev.conversation_id
+      if(['RunError','RunCancelled'].includes(ev.event))throw Error(ev.content)
+      if(ev.event==='RunContent')b.textContent+=ev.content||''
+      if(ev.event==='RunCompleted'&&!b.textContent)b.textContent=ev.content||''
+      $('log').scrollTop=$('log').scrollHeight
+    }
+  }
+  if(!complete)throw Error('响应中断，请检查会话记录')
+  if(kind==='image')showImage(b,b.textContent)
+}
+$('send').onsubmit=async e=>{
+  e.preventDefault()
+  if(busy)return
+  const kind=$('kind').value,mid=$('selected').value,msg=$('prompt').value.trim()
+  if(!mid||!msg)return notice('请选择模型并输入内容')
+  const data=new FormData();data.set('message',msg);data.set('model_id',mid)
+  if(cid)data.set('conversation_id',cid)
+  if(kind!=='text'&&$('file').files[0])data.set('image',$('file').files[0])
+  bubble(msg,true);const b=bubble('正在请求…')
+  busy=$('submit').disabled=$('sessions').disabled=$('fresh').disabled=true
+  try{
+    if(kind==='video'){
+      const r=await api('ai/video','POST',data);cid=r.conversation_id
+      b.textContent='已提交视频任务，请在下方查询进度。'
+    }else{
+      const res=await api('ai/'+(kind==='text'?'chat':'image'),'POST',data,true)
+      b.textContent='';await readStream(res,b,kind)
+    }
+    $('prompt').value='';$('file').value=''
+  }catch(err){b.textContent=err.message}
+  finally{busy=$('submit').disabled=$('sessions').disabled=$('fresh').disabled=false;await refresh().catch(e=>notice(e.message))}
+}
+</script>
+</html>

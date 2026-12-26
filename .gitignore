@@ -1,0 +1,30 @@
+# environment
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+backend/.model-key
+
+.env.*
+!.env.example
+.model-key
+*.log
+*.db
+*.sqlite*
+.pytest_cache/
+.mimocode/

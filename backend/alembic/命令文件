@@ -1,0 +1,13 @@
+   cd backend                                                                                   4% used                              █
+                                                                                                  32 t/s                               █
+     # 生成新迁移                                                                                 $0.02 spent                          █
+     alembic revision --autogenerate -m "描述"                                                                                         █
+                                                                                                  工作目录                             █
+     # 执行迁移                                                                                   D:\Users\xk\PycharmProjects\         █
+     alembic upgrade head                                                                         agent_summary                        █
+                                                                                                                                       █
+     # 查看当前版本                                                                               LSP                                  █
+     alembic current                                                                              LSPs will activate as files are read █
+                                                                                                                                       █
+     # 查看迁移历史                                                                               ▼ Modified Files                     █
+     alembic history
